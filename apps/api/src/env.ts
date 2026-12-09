@@ -38,7 +38,8 @@ export type Env = z.infer<typeof schema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Behind Vercel's proxy the client IP comes from X-Forwarded-For, which rate limiting needs.
-  const src = source.VERCEL && source.TRUST_PROXY === undefined ? { ...source, TRUST_PROXY: 'true' } : source;
+  // Vercel always runs production code paths, even if NODE_ENV was not set (it must NOT be set as a project variable: it would skip dev dependencies at build time).
+  const src: NodeJS.ProcessEnv = source.VERCEL ? { ...source, NODE_ENV: 'production', ...(source.TRUST_PROXY === undefined ? { TRUST_PROXY: 'true' } : {}) } : source;
   const parsed = schema.safeParse(src);
   if (!parsed.success) {
     const msg = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
