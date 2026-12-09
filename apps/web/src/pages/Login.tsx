@@ -7,10 +7,13 @@ export function NotAuthorised() {
     <div className="min-h-screen flex flex-col">
       <Banner />
       <div className="flex-1 grid place-items-center p-6">
-        <Card title="Not authorised" className="max-w-md">
+        <div className="max-w-md">
+        <img src="/logo.png" alt="REA Hybrid Simulator logo" className="h-24 w-24 object-contain mx-auto mb-4" />
+        <Card title="Not authorised" className="w-full">
           <p className="text-sm">Access to this platform is by invitation only. If you believe you should have access, contact the REA Planning and Technology department.</p>
           <p className="mt-3"><a className="underline text-teal-700 dark:text-teal-400" href="/">Back to sign in</a></p>
         </Card>
+        </div>
       </div>
     </div>
   );
@@ -45,7 +48,9 @@ export default function Login({ onDone }: { onDone: () => void }) {
     <div className="min-h-screen flex flex-col">
       <Banner />
       <div className="flex-1 grid place-items-center p-6">
-        <Card title="REA Solar–Wind Hybrid Simulator" className="w-full max-w-md">
+        <div className="w-full max-w-md">
+        <img src="/logo.png" alt="REA Hybrid Simulator logo" className="h-24 w-24 object-contain mx-auto mb-4" />
+        <Card title="REA Solar–Wind Hybrid Simulator" className="w-full">
           <p className="muted text-sm mb-3">Invite-only platform. Enter your REA email address to receive a one-time sign-in code.</p>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (step === 'email') request(); else verify(); }}>
             <label className="flex flex-col text-sm gap-1">Email
@@ -65,6 +70,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
             </div>
           </form>
         </Card>
+        </div>
       </div>
     </div>
   );

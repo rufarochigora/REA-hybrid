@@ -50,7 +50,11 @@ export default function App() {
       <Banner />
       <div className="flex flex-1 min-h-0">
         <aside className="w-60 shrink-0 border-r line-b p-3 hidden md:block" aria-label="Main navigation">
-          <div className="font-bold text-teal-700 dark:text-teal-400 mb-3 leading-tight">REA Hybrid<br />Simulator</div>
+          <div className="flex items-center gap-2 mb-3">
+  <img src="/logo.png" alt="REA Hybrid Simulator logo" className="h-10 w-10 object-contain" />
+  <span className="font-bold text-teal-700 dark:text-teal-400 leading-tight">REA Hybrid<br />Simulator</span>
+</div>
+          
           <nav className="flex flex-col gap-0.5">
             {NAV.map(([to, label]) => (
               <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `px-2.5 py-1.5 rounded-md text-sm ${isActive ? 'bg-teal-700 text-white' : 'hover:bg-slate-200 dark:hover:bg-slate-800'}`}>{label}</NavLink>
