@@ -7,9 +7,9 @@
     "packages/*",
     "apps/*"
   ],
-  "engines": {
-    "node": ">=20"
-  },
+"engines": {
+  "node": "24.x"
+},
   "scripts": {
     "postinstall": "npm run build -w packages/sim-core",
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
