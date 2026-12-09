@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "API (tsx)", "type": "node", "request": "launch", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "apps/api"], "console": "integratedTerminal" },
+    { "name": "Web (vite)", "type": "node", "request": "launch", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "apps/web"], "console": "integratedTerminal" }
+  ],
+  "compounds": [{ "name": "API + Web", "configurations": ["API (tsx)", "Web (vite)"] }]
+}

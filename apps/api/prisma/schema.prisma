@@ -1,0 +1,98 @@
+// SQLite for local development. For PostgreSQL see docs/setup/04-database.md
+// (change provider to "postgresql", and DATABASE_URL to a postgres URL).
+generator client {
+  provider   = "prisma-client-js"
+  // Rust-free query engine: runs through a driver adapter (libSQL), locally on a SQLite file and in production on Turso.
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// JSON is stored as text so the same schema works on SQLite and PostgreSQL.
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String
+  roleLabel   String
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  lastLoginAt DateTime?
+  codes       LoginCode[]
+  scenarios   Scenario[]
+  audits      AuditLog[]
+}
+
+model LoginCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Scenario {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id])
+  name        String
+  description String   @default("")
+  paramsJson  String
+  seed        Int
+  isReference Boolean  @default(false)
+  lockedById  String?
+  createdAt   DateTime @default(now())
+  runs        RunResult[]
+}
+
+model RunResult {
+  id            String   @id @default(cuid())
+  scenarioId    String?
+  scenario      Scenario? @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+  paramsJson    String
+  summaryJson   String
+  seriesBlobRef String
+  createdAt     DateTime @default(now())
+}
+
+model DesignParams {
+  id         String   @id @default(cuid())
+  version    Int      @unique
+  paramsJson String
+  note       String   @default("")
+  editedById String
+  createdAt  DateTime @default(now())
+}
+
+model Turbine {
+  id          String   @id @default(cuid())
+  name        String
+  archetype   String
+  paramsJson  String
+  curveCsvRef String?
+  isAssumed   Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String   @default("")
+  entityId  String   @default("")
+  metaJson  String   @default("{}")
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

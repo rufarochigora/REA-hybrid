@@ -1,0 +1,19 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: API integration tests (SQLite)
+        working-directory: apps/api
+        env: { DATABASE_URL: "file:./test.db" }
+        run: npm run db:init && npm run test:integration
+      - run: npm run audit:deps

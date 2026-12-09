@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+*.db
+*.db-journal
+apps/api/data
+playwright-report
+test-results
+.DS_Store
+.env.*
+!.env.example
+.vercel
+apps/api/backups

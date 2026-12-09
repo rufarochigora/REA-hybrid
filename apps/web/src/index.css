@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #cbd5e1; }
+.dark { --bg: #0b1220; --card: #111a2e; --ink: #e2e8f0; --muted: #94a3b8; --line: #263349; }
+body { background: var(--bg); color: var(--ink); font-family: Inter, system-ui, Segoe UI, Roboto, sans-serif; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 0.75rem; }
+.muted { color: var(--muted); }
+.line-b { border-color: var(--line); }
+input, select, textarea { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 0.375rem; padding: 0.3rem 0.5rem; }
+:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+table.t th, table.t td { border-bottom: 1px solid var(--line); padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+table.t th { font-weight: 600; }
+
+/* schematic */
+.sch text { font-family: Inter, system-ui, sans-serif; fill: var(--ink); }
+.sch .box { fill: var(--card); stroke: var(--ink); stroke-width: 1.4; }
+.sch .wire { stroke: var(--muted); stroke-width: 2; fill: none; }
+.sch .flow { fill: none; stroke-linecap: round; stroke-dasharray: 6 10; animation: dash linear infinite; }
+.sch .rev { animation-direction: reverse; }
+.sch .clickable { cursor: pointer; }
+.sch .clickable:hover .box { stroke: #f59e0b; stroke-width: 2.4; }
+.sch .ok { stroke: #15803d; } .sch .warn { stroke: #d97706; } .sch .fault { stroke: #dc2626; } .sch .shed { stroke: #7c3aed; }
+@keyframes dash { to { stroke-dashoffset: -32; } }
+@media (prefers-reduced-motion: reduce) { .sch .flow { animation: none; } }
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  body { background: #fff; color: #000; }
+  .card { break-inside: avoid; }
+  .print-sheet { page-break-after: always; }
+}
