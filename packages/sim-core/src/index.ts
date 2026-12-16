@@ -11,3 +11,4 @@ export * from './configs';
 export * from './checks';
 export * from './csv';
 export * from './telemetry';
+export * as detailed from './detailed';

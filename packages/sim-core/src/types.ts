@@ -118,8 +118,24 @@ export interface ScenarioSettings {
   turbine: TurbineSpec;
   faults: Fault[];
   controls: Controls;
-  /** Optional measured hourly series (cycled). */
-  measured?: { irradiance?: number[]; wind?: number[] };
+  /** Optional measured series (cycled, linearly interpolated by the detailed engine). `intervalS` defaults to 3600 (hourly). */
+  measured?: { irradiance?: number[]; wind?: number[]; intervalS?: number };
+  /** Detailed-engine stimulus options (all optional; see detailed/stimulus.ts for defaults and provenance). */
+  stimulus?: StimulusSettings;
+}
+
+export interface StimulusSettings {
+  /** Longitudinal turbulence intensity sigma_u / U at hub height (default 0.20). */
+  turbulenceIntensity?: number;
+  /** Poisson rate of IEC-EOG-shaped gusts per hour while U > 3 m/s (default 0.3). */
+  gustRatePerH?: number;
+  /** Seasonal amplitude of the daily-mean ambient temperature, K, southern hemisphere (warmest mid-January) (default 3.5). */
+  seasonalAmpC?: number;
+  /** Extra night-time cooling for cold-night scenarios, K (default 0). */
+  coldNightOffsetC?: number;
+  /** Anemometer height above ground, m (default = hub height, so no shear correction) and power-law shear exponent (default 0.2). */
+  anemometerHeightM?: number;
+  shearAlpha?: number;
 }
 
 export interface SimParams {

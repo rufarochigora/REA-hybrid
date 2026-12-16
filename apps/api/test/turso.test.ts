@@ -18,7 +18,10 @@ const dir = mkdtempSync(join(tmpdir(), 'hybrid-turso-'));
 const dbFile = join(dir, 'test.db');
 process.env.DATABASE_URL = `file:${dbFile}`;
 const base = { SESSION_SECRET: 'x'.repeat(40) } as NodeJS.ProcessEnv;
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+// Windows keeps the SQLite file locked until the driver is garbage collected: retry, and never fail the suite on cleanup
+afterAll(() => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* temp dir is cleaned by the OS */ }
+});
 
 describe('database selection', () => {
   it('uses a local file in development and resolves it relative to prisma/ (no second database)', () => {

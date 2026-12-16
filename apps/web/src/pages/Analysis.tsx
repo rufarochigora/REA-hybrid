@@ -1,10 +1,64 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIGS, runConfigurations, runSimulation, seriesToCsv, type ConfigResult, type RunResult, type Summary } from '@hybrid/sim-core';
 import { Areas, Bars, Lines, Scatter2 } from '../components/Charts';
-import { Btn, Card, Note, Page, Sim, Stat } from '../components/ui';
+import { Tornado } from '../components/Tornado';
+import type { TornadoMessage, TornadoRequest } from '../lib/uncertainty.worker';
+import { Assumed, Btn, Card, Note, Page, Sim, Stat } from '../components/ui';
 import { logEvent } from '../lib/api';
 import { useApp } from '../lib/store';
 import { COLORS, download, downsample, fmt } from '../lib/util';
+
+
+type SensEngine = TornadoRequest['engine'];
+const SENS_ENGINES: { id: SensEngine; label: string; hint: string; metrics: { key: string; label: string; unit?: string; digits?: number }[] }[] = [
+  { id: 'fast', label: 'Fast engine (v1)', hint: 'About 3 s. Sees weather, battery, PV rating, loads; blind to wiring, fuses and converters.', metrics: [{ key: 'lpsp', label: 'LPSP', digits: 4 }, { key: 'finalSoc', label: 'Final SoC', digits: 3 }] },
+  { id: 'detailed', label: 'Circuit-level engine', hint: 'One simulated day per run, 25 runs: a minute or two. Sees cables, cell resistance, dump load, charger set-points.', metrics: [{ key: 'lpsp', label: 'LPSP', digits: 4 }, { key: 'finalSoc', label: 'Final SoC', digits: 3 }, { key: 'cableShuntLossWh', label: 'Cable + shunt loss', unit: ' Wh', digits: 2 }, { key: 'pvWh', label: 'PV energy delivered', unit: ' Wh', digits: 1 }, { key: 'minCell_V', label: 'Lowest cell voltage', unit: ' V', digits: 3 }] },
+  { id: 'protection', label: 'Protection (fuses, wiring)', hint: 'Instant. Short-circuit clearing at each node: sees fuse ratings, fuse I²t calibration and lead lengths.', metrics: [{ key: 'worstClear_ms', label: 'Slowest clearing time', unit: ' ms', digits: 1 }, { key: 'f9LoadingPct', label: 'F9 loading', unit: ' %', digits: 1 }, { key: 'f9StallBlow_s', label: 'F9 blow time, pump stalled', unit: ' s', digits: 2 }, { key: 'clear_L4_ms', label: 'Clearing time, fan branch', unit: ' ms', digits: 1 }, { key: 'clear_control_ms', label: 'Clearing time, control branch', unit: ' ms', digits: 2 }] },
+];
+
+/** One-at-a-time sensitivity (tornado). Runs in a Web Worker so the page stays responsive; the circuit-level engine can be cancelled. */
+function Sensitivity() {
+  const { design, scenario } = useApp();
+  const [engine, setEngine] = useState<SensEngine>('fast');
+  const [out, setOut] = useState<{ engine: SensEngine; base: Record<string, number>; rows: import('@hybrid/sim-core').detailed.TornadoRow[]; ms: number } | null>(null);
+  const [metric, setMetric] = useState('lpsp');
+  const [prog, setProg] = useState<[number, number] | null>(null);
+  const [err, setErr] = useState('');
+  const w = useRef<Worker | null>(null);
+  useEffect(() => () => w.current?.terminate(), []);
+  const cfg = SENS_ENGINES.find((e) => e.id === engine)!;
+  const start = () => {
+    w.current?.terminate(); setErr(''); setOut(null); setProg([0, 1]);
+    const worker = new Worker(new URL('../lib/uncertainty.worker.ts', import.meta.url), { type: 'module' }); w.current = worker;
+    worker.onmessage = (e: MessageEvent<TornadoMessage>) => {
+      const m = e.data;
+      if (m.type === 'progress') setProg([m.k, m.n]);
+      else if (m.type === 'done') { setOut({ engine, base: m.base, rows: m.rows, ms: m.ms }); { const ms = SENS_ENGINES.find((x) => x.id === engine)!.metrics; setMetric((ms.find((q) => m.rows.some((r) => r.swing[q.key] > 0)) ?? ms[0]).key); } setProg(null); worker.terminate(); w.current = null; }
+      else { setErr(m.message); setProg(null); worker.terminate(); w.current = null; }
+    };
+    worker.onerror = (e) => { setErr(e.message || 'worker failed'); setProg(null); };
+    worker.postMessage({ engine, design, scenario } satisfies TornadoRequest);
+  };
+  const cancel = () => { w.current?.terminate(); w.current = null; setProg(null); };
+  const oc = out ? SENS_ENGINES.find((e) => e.id === out.engine)! : null;
+  const mm = oc?.metrics.find((m) => m.key === metric) ?? oc?.metrics[0];
+  return (
+    <Card title="Sensitivity (tornado)" right={<span className="muted text-xs">one parameter at a time, low and high case, seeded weather</span>}>
+      <div className="flex flex-wrap gap-2 items-center no-print">
+        <select value={engine} onChange={(e) => setEngine(e.target.value as SensEngine)} disabled={!!prog} aria-label="Engine">{SENS_ENGINES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
+        {!prog ? <Btn kind="primary" onClick={start}>Run sensitivity</Btn> : <Btn kind="danger" onClick={cancel}>Cancel</Btn>}
+        {prog && <span className="text-sm muted">run {prog[0]} of {prog[1]}</span>}
+        {out && oc && <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Metric">{oc.metrics.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select>}
+      </div>
+      <p className="muted text-xs mt-2">{cfg.hint} Parameter ranges are <Assumed /> half-widths.</p>
+      {err && <Note tone="warn">{err}</Note>}
+      {out && mm && (<div className="mt-3">
+        <Tornado rows={out.rows} base={out.base[mm.key]} metric={mm.key} unit={mm.unit} digits={mm.digits} />
+        <p className="muted text-xs">Blue bar: parameter at its low case. Amber: high case. The line is the base case ({mm.label.toLowerCase()} {out.base[mm.key].toFixed(mm.digits ?? 3)}{mm.unit ?? ''}). A parameter marked “no effect” does not move this metric in this scenario (for example, LPSP stays 0 while no load goes unserved, so another metric is shown first). Computed in {(out.ms / 1000).toFixed(1)} s.</p>
+      </div>)}
+    </Card>
+  );
+}
 
 export default function Analysis() {
   const { design, scenario, lastRun, setLastRun } = useApp();
@@ -88,6 +142,7 @@ export default function Analysis() {
         </>)}
         {!cmp && <Note>{CONFIGS.length} configurations will run with the current Scenario Builder settings (step ≥ 5 min).</Note>}
       </Card>
+      <Sensitivity />
     </Page>
   );
 }
