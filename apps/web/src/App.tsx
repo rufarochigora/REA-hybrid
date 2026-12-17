@@ -50,7 +50,7 @@ export default function App() {
       <Banner />
       <div className="flex flex-1 min-h-0">
         <aside className="w-60 shrink-0 border-r line-b p-3 hidden md:block" aria-label="Main navigation">
-         <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-3">
   <img src="/logo.png" alt="REA Hybrid Simulator logo" className="h-10 w-10 object-contain" />
   <span className="font-bold text-teal-700 dark:text-teal-400 leading-tight">REA Hybrid<br />Simulator</span>
 </div>

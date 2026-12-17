@@ -240,11 +240,16 @@ export class Stimulus {
     return { g, v, regime: reg, gClear60: gC, kappa, calibRatio: ratio, pshTarget_h: (kappa * sumClear) / 3.6e6, psh_h: e / 3.6e6 };
   }
 
+  /** Small per-day summary kept after the 1 s block is released. */
+  private stats: { psh_h: number; pshTarget_h: number; calibRatio: number; kappa: number }[] = [];
+
   private block(day: number): DayBlock {
     if (day < this.lastDay - 1 && !this.blocks.has(day)) throw new Error(`stimulus: day ${day} already released (time must not run backwards)`);
     while (this.nextDay <= day) {
       this.blocks.set(this.nextDay, this.gen(this.nextDay));
       this.kappa[this.nextDay] = this.blocks.get(this.nextDay)!.kappa;
+      const g = this.blocks.get(this.nextDay)!;
+      this.stats[this.nextDay] = { psh_h: g.psh_h, pshTarget_h: g.pshTarget_h, calibRatio: g.calibRatio, kappa: g.kappa };
       this.nextDay++;
     }
     if (day > this.lastDay) { this.lastDay = day; for (const k of this.blocks.keys()) if (k < day - 1) this.blocks.delete(k); }
@@ -252,7 +257,7 @@ export class Stimulus {
   }
 
   /** Per-day generation diagnostics (target and realised POA energy in kWh/m2 = PSH, calibration ratio). */
-  dayStats(day: number): { psh_h: number; pshTarget_h: number; calibRatio: number; kappa: number } { const b = this.block(day); return { psh_h: b.psh_h, pshTarget_h: b.pshTarget_h, calibRatio: b.calibRatio, kappa: b.kappa }; }
+  dayStats(day: number): { psh_h: number; pshTarget_h: number; calibRatio: number; kappa: number } { if (!this.stats[day]) this.block(day); return this.stats[day]!; }
 
   private gAtN(n: number): number { const d = Math.floor(n / DAY); return this.block(d).g[n - d * DAY]; }
   private vAtN(n: number): number { const d = Math.floor(n / DAY); return this.block(d).v[n - d * DAY]; }

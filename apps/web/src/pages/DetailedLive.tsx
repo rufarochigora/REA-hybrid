@@ -79,9 +79,16 @@ function DetailedView() {
     return () => cancelAnimationFrame(raf);
   }, [playing, speed, run]);
 
+  const frames = useRef<{ run: unknown; list: { t: number; all: Map<string, R>; vBus: number; sw: Record<string, boolean> }[] }>({ run: null, list: [] });
+  const [back, setBack] = useState<number | null>(null);
+  if (frames.current.run !== run) frames.current = { run, list: [] };
   const sol = run.lastSol!;
-  const all = new Map<string, R>(run.plant.c.comps.map((c) => [c.id, c.readings(sol) as R]));
-  const vBus = sol.v[run.plant.nodes.bus];
+  const live = { t: run.t_s, all: new Map<string, R>(run.plant.c.comps.map((c) => [c.id, c.readings(sol) as R])), vBus: sol.v[run.plant.nodes.bus], sw };
+  const list = frames.current.list;
+  if (!list.length || run.t_s - list[list.length - 1].t >= 300) { list.push(live); if (list.length > 600) list.shift(); }
+  const past = playing || back === null ? undefined : list[back];
+  const shownFrame = past ?? live;
+  const { all, vBus } = shownFrame;
   const picked = all.get(sel);
   if (picked && playing) { hist.current.push(Object.values(picked)[0]); if (hist.current.length > 200) hist.current.shift(); }
   const lo = Math.min(...hist.current), hi = Math.max(...hist.current);
@@ -97,19 +104,24 @@ function DetailedView() {
     setSw({ ...sw, [id]: v });
     if (!playing) { run.step(); setTick((t) => t + 1); }
   };
-  const t = run.t_s;
+  const t = shownFrame.t;
 
   return (
     <Page title="Live System View (circuit level)" subtitle="Every value is solved by the circuit engine. Click a component to inspect it. Simulation only.">
       <Card className="no-print">
         <div className="flex flex-wrap gap-3 items-center">
-          <Btn kind="primary" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</Btn>
+          <Btn kind="primary" onClick={() => { setBack(null); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</Btn>
           <Btn onClick={() => { run.step(); setTick((n) => n + 1); }}>Step</Btn>
-          <Btn onClick={() => setNonce((n) => n + 1)}>Reset</Btn>
+          <Btn onClick={() => { setBack(null); setNonce((n) => n + 1); }}>Reset</Btn>
           <select aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}</select>
-          {SW.map((id) => <Btn key={id} onClick={() => toggle(id)}>{id}: {sw[id] ? 'closed' : 'open'}</Btn>)}
+          {SW.map((id) => <Btn key={id} onClick={() => { if (!past) toggle(id); }}>{id}: {shownFrame.sw[id] ? 'closed' : 'open'}</Btn>)}
           <span className="text-sm">Day {Math.floor(t / 86400) + 1}, {new Date(t * 1000).toISOString().slice(11, 19)}</span>
         </div>
+        <label className="flex gap-2 items-center text-sm">Look back
+          <input type="range" className="flex-1" min={0} max={list.length - 1} value={past ? back! : list.length - 1} onChange={(e) => { setPlaying(false); const n = Number(e.target.value); setBack(n >= list.length - 1 ? null : n); }} />
+          {past ? 'recorded values (view only)' : 'now'}
+        </label>
+        {past && <p className="muted text-xs">Schematic and inspector values show the recorded moment. The trend line and the panels below the inspector show the present.</p>}
         {err && <p className="text-sm" role="alert">{err}</p>}
       </Card>
       <Card>
@@ -120,10 +132,13 @@ function DetailedView() {
               return <g key={d}><path d={d} className="wire" />{a > 0.02 && <path d={d} className={`flow ${i < 0 ? 'rev' : ''}`} stroke={color} strokeWidth={Math.min(8, 1.5 + a)} style={{ animationDuration: `${Math.max(0.3, 2 / (0.3 + a))}s` }} />}</g>;
             })}
             <path d="M720,30 V470 M940,60 V440" stroke="#b91c1c" strokeWidth={6} />
-            <path d="M50,490 H1190" stroke="#475569" strokeWidth={4} />
+            {TILES.filter(([id]) => ['PV1', 'CC1', 'WT1', 'BT1', 'DC1', 'L1', 'L3', 'L4', 'L5', 'L6', 'INV'].includes(id) && (id !== 'WT1')).map(([id, x, y]) => (all.has(id) || all.has(`${id}.c`)) && (
+              <path key={id} d={`M${x + 66},${y + 40} v7 m-8,0 h16 m-12,3 h8`} fill="none" stroke="#475569" strokeWidth={1.5} />
+            ))}
+            {run.plant.wt && <path d="M476,200 v7 m-8,0 h16 m-12,3 h8" fill="none" stroke="#475569" strokeWidth={1.5} />}
             <text x={720} y={20} textAnchor="middle" fontSize={12} fontWeight={700}>BB1 {vBus.toFixed(2)} V</text>
-            <text x={60} y={506} fontSize={10}>BB2 (−) common return, 0 V reference</text>
-            {run.plant.wt && [['S2', 130, sw.S2 ? 'closed' : 'OPEN'], ['SW-B', 250, sw['SW-B'] ? 'BRAKE ON' : 'open'], ['CC2', 410, run.plant.wt.fw.mode]].map(([id, x, text]) => (
+            <text x={60} y={506} fontSize={10}>⏚ marks a negative terminal tied to BB2, the common return (0 V reference)</text>
+            {run.plant.wt && [['S2', 130, shownFrame.sw.S2 ? 'closed' : 'OPEN'], ['SW-B', 250, shownFrame.sw['SW-B'] ? 'BRAKE ON' : 'open'], ['CC2', 410, run.plant.wt.fw.mode]].map(([id, x, text]) => (
               <g key={id}>
                 <rect className="box" x={Number(x)} y={160} width={80} height={40} rx={5} />
                 <text x={Number(x) + 40} y={175} textAnchor="middle" fontSize={11} fontWeight={700}>{id}</text>
